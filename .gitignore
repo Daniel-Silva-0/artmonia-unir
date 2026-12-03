@@ -1,0 +1,9 @@
+# Secretos y config local (nunca versionar)
+**/.env
+
+# Artefactos de build e instalación
+frontend/node_modules/
+frontend/dist/
+backend/.venv/
+**/__pycache__/
+*.pyc
