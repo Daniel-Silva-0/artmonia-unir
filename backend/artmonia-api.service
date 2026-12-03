@@ -7,7 +7,8 @@
 #   sudo systemctl enable --now artmonia-api
 #   sudo systemctl status artmonia-api
 #
-# Ajusta User, WorkingDirectory y la ruta del venv a donde clones el proyecto.
+# Las rutas usan /home/ec2-user/artmonia-unir (nombre de la carpeta al clonar
+# el repo). Si clonas en otra ruta, ajústalas aquí.
 
 [Unit]
 Description=Art.monia API (FastAPI) - capa de aplicacion
@@ -16,9 +17,9 @@ After=network.target
 [Service]
 Type=simple
 User=ec2-user
-WorkingDirectory=/home/ec2-user/Proyecto-AWS/backend
-EnvironmentFile=/home/ec2-user/Proyecto-AWS/backend/.env
-ExecStart=/home/ec2-user/Proyecto-AWS/backend/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+WorkingDirectory=/home/ec2-user/artmonia-unir/backend
+EnvironmentFile=/home/ec2-user/artmonia-unir/backend/.env
+ExecStart=/home/ec2-user/artmonia-unir/backend/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
 Restart=always
 RestartSec=3
 
