@@ -116,7 +116,7 @@ export default function App() {
       </section>
 
       <footer>
-        <p>API: <code>{API || '(VITE_API_URL no configurada)'}</code></p>
+        <p>API: <code>{API || '/api (proxy Nginx → backend)'}</code></p>
       </footer>
     </main>
   )
