@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import os
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -118,10 +118,11 @@ def actualizar_producto(producto_id: int, payload: ProductoIn) -> dict:
 
 
 @app.delete("/api/productos/{producto_id}", status_code=204)
-def eliminar_producto(producto_id: int) -> None:
+def eliminar_producto(producto_id: int):
     rows = db.query(
         "DELETE FROM productos WHERE id = %s RETURNING id;",
         (producto_id,),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
+    return Response(status_code=204)
