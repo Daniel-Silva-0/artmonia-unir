@@ -6,10 +6,12 @@ productos que lee/escribe en la CAPA DE DATOS (RDS PostgreSQL). El FRONT
 (React servido por Nginx en otra EC2) consume esta API.
 
 Endpoints:
-    GET  /health         -> sonda para el health check del Load Balancer.
-    GET  /api/productos  -> lista los productos.
-    POST /api/productos  -> crea un producto.
-    GET  /api/productos/{id} -> un producto.
+    GET    /health              -> sonda para el health check del Load Balancer.
+    GET    /api/productos       -> lista los productos.
+    POST   /api/productos       -> crea un producto.
+    GET    /api/productos/{id}  -> un producto.
+    PUT    /api/productos/{id}  -> actualiza un producto.
+    DELETE /api/productos/{id}  -> elimina un producto.
 
 La conexión a la BD se configura por variables de entorno (ver .env.example):
     DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, CORS_ORIGINS
@@ -101,3 +103,25 @@ def crear_producto(payload: ProductoIn) -> dict:
     )
     new_id = rows[0][0]
     return {"id": new_id, **payload.model_dump()}
+
+
+@app.put("/api/productos/{producto_id}", response_model=ProductoOut)
+def actualizar_producto(producto_id: int, payload: ProductoIn) -> dict:
+    rows = db.query(
+        "UPDATE productos SET nombre = %s, categoria = %s, precio = %s, stock = %s "
+        "WHERE id = %s RETURNING id;",
+        (payload.nombre, payload.categoria, payload.precio, payload.stock, producto_id),
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    return {"id": producto_id, **payload.model_dump()}
+
+
+@app.delete("/api/productos/{producto_id}", status_code=204)
+def eliminar_producto(producto_id: int) -> None:
+    rows = db.query(
+        "DELETE FROM productos WHERE id = %s RETURNING id;",
+        (producto_id,),
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")

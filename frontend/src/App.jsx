@@ -9,11 +9,14 @@ const PESOS = new Intl.NumberFormat('es-CO', {
   maximumFractionDigits: 0,
 })
 
+const FORM_VACIO = { nombre: '', categoria: '', precio: '', stock: '' }
+
 export default function App() {
   const [productos, setProductos] = useState([])
   const [estado, setEstado] = useState('cargando') // cargando | ok | error
   const [error, setError] = useState('')
-  const [form, setForm] = useState({ nombre: '', categoria: '', precio: '', stock: '' })
+  const [form, setForm] = useState(FORM_VACIO)
+  const [editandoId, setEditandoId] = useState(null) // null = crear; id = editar
   const [guardando, setGuardando] = useState(false)
 
   async function cargar() {
@@ -35,28 +38,62 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  async function crear(e) {
+  // Crea (POST) o actualiza (PUT) según si hay un id en edición.
+  async function guardar(e) {
     e.preventDefault()
     setGuardando(true)
     setError('')
+    const cuerpo = {
+      nombre: form.nombre.trim(),
+      categoria: form.categoria.trim(),
+      precio: Number(form.precio),
+      stock: Number(form.stock || 0),
+    }
+    const url = editandoId
+      ? `${API}/api/productos/${editandoId}`
+      : `${API}/api/productos`
+    const metodo = editandoId ? 'PUT' : 'POST'
     try {
-      const resp = await fetch(`${API}/api/productos`, {
-        method: 'POST',
+      const resp = await fetch(url, {
+        method: metodo,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          nombre: form.nombre.trim(),
-          categoria: form.categoria.trim(),
-          precio: Number(form.precio),
-          stock: Number(form.stock || 0),
-        }),
+        body: JSON.stringify(cuerpo),
       })
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-      setForm({ nombre: '', categoria: '', precio: '', stock: '' })
+      cancelarEdicion()
       await cargar()
     } catch (e) {
-      setError(`No se pudo crear el producto. ${e.message}`)
+      setError(`No se pudo guardar el producto. ${e.message}`)
     } finally {
       setGuardando(false)
+    }
+  }
+
+  function editar(p) {
+    setEditandoId(p.id)
+    setForm({
+      nombre: p.nombre,
+      categoria: p.categoria,
+      precio: String(p.precio),
+      stock: String(p.stock),
+    })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function cancelarEdicion() {
+    setEditandoId(null)
+    setForm(FORM_VACIO)
+  }
+
+  async function eliminar(p) {
+    if (!window.confirm(`¿Eliminar "${p.nombre}"?`)) return
+    setError('')
+    try {
+      const resp = await fetch(`${API}/api/productos/${p.id}`, { method: 'DELETE' })
+      if (!resp.ok && resp.status !== 204) throw new Error(`HTTP ${resp.status}`)
+      await cargar()
+    } catch (e) {
+      setError(`No se pudo eliminar el producto. ${e.message}`)
     }
   }
 
@@ -73,15 +110,20 @@ export default function App() {
       </header>
 
       <section className="card">
-        <h2>Nuevo producto</h2>
-        <form onSubmit={crear} className="form">
+        <h2>{editandoId ? `Editar producto #${editandoId}` : 'Nuevo producto'}</h2>
+        <form onSubmit={guardar} className="form">
           <input placeholder="Nombre" required {...campo('nombre')} />
           <input placeholder="Categoría" required {...campo('categoria')} />
           <input placeholder="Precio" type="number" min="0" step="0.01" required {...campo('precio')} />
           <input placeholder="Stock" type="number" min="0" step="1" {...campo('stock')} />
           <button type="submit" disabled={guardando}>
-            {guardando ? 'Guardando…' : 'Agregar'}
+            {guardando ? 'Guardando…' : editandoId ? 'Actualizar' : 'Agregar'}
           </button>
+          {editandoId && (
+            <button type="button" className="secundario" onClick={cancelarEdicion} disabled={guardando}>
+              Cancelar
+            </button>
+          )}
         </form>
       </section>
 
@@ -98,7 +140,9 @@ export default function App() {
         ) : (
           <table>
             <thead>
-              <tr><th>#</th><th>Nombre</th><th>Categoría</th><th>Precio</th><th>Stock</th></tr>
+              <tr>
+                <th>#</th><th>Nombre</th><th>Categoría</th><th>Precio</th><th>Stock</th><th>Acciones</th>
+              </tr>
             </thead>
             <tbody>
               {productos.map((p) => (
@@ -108,6 +152,10 @@ export default function App() {
                   <td>{p.categoria}</td>
                   <td>{PESOS.format(p.precio)}</td>
                   <td>{p.stock}</td>
+                  <td className="acciones">
+                    <button type="button" className="mini" onClick={() => editar(p)}>Editar</button>
+                    <button type="button" className="mini peligro" onClick={() => eliminar(p)}>Eliminar</button>
+                  </td>
                 </tr>
               ))}
             </tbody>

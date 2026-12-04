@@ -38,6 +38,23 @@ header .sub { margin: 0.25rem 0 1.5rem; color: #78806c; font-size: 0.95rem; }
   cursor: pointer;
 }
 .form button:disabled { opacity: 0.6; cursor: not-allowed; }
+.form button.secundario { background: #fff; color: #58634f; border: 1px solid #58634f; }
+
+/* Botones de acción por fila (Editar / Eliminar) */
+.acciones { display: flex; gap: 0.4rem; }
+.mini {
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.5rem;
+  border: 1px solid #58634f;
+  background: #fff;
+  color: #58634f;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mini:hover { background: #f0f2ee; }
+.mini.peligro { border-color: #b91c1c; color: #b91c1c; }
+.mini.peligro:hover { background: #fdecec; }
 
 table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 th, td { text-align: left; padding: 0.6rem 0.5rem; border-bottom: 1px solid #efede8; }

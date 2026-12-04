@@ -1,60 +1,90 @@
-# Art.monia — Arquitectura de 3 capas en AWS (proyecto universitario)
+# Art.monia — Gestión de productos
 
-Aplicación mínima de **Productos** para demostrar una arquitectura de **3 capas**
-en **alta disponibilidad** sobre AWS. No busca funcionalidad completa, sino que
-las tres capas se comuniquen correctamente:
+Aplicación web de **gestión de un catálogo de productos**. Permite listar, crear,
+editar y eliminar productos (CRUD completo). Está organizada en tres capas
+independientes: una interfaz web, una API REST y una base de datos relacional.
+
+## Funcionalidad
+
+- Listar los productos del catálogo.
+- Crear un producto (nombre, categoría, precio, stock).
+- Editar un producto existente.
+- Eliminar un producto.
+
+## Stack
+
+| Capa | Tecnología | Descripción |
+|------|------------|-------------|
+| Presentación | **React** (Vite) servido con **Nginx** | Interfaz de página única (SPA) que consume la API. |
+| Aplicación | **FastAPI** (Python) sobre **uvicorn** | API REST con la lógica de negocio; única capa que accede a la BD. |
+| Datos | **PostgreSQL** | Almacena los productos. |
+
+## API REST
+
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| GET | `/health` | Sonda de salud (comprueba la conexión a la BD). |
+| GET | `/api/productos` | Lista todos los productos. |
+| GET | `/api/productos/{id}` | Obtiene un producto. |
+| POST | `/api/productos` | Crea un producto. |
+| PUT | `/api/productos/{id}` | Actualiza un producto. |
+| DELETE | `/api/productos/{id}` | Elimina un producto. |
+
+## Estructura del repositorio
 
 ```
-  Usuario
-     │  HTTP
-     ▼
- ┌─────────────────────┐   CAPA DE PRESENTACIÓN (FRONT)
- │ React (build) +     │   EC2 en subred pública (2 AZ) tras un ALB
- │ Nginx               │
- └─────────┬───────────┘
-           │  HTTP  (llama a /api/productos)
-           ▼
- ┌─────────────────────┐   CAPA DE APLICACIÓN (BACK)
- │ FastAPI (uvicorn)   │   EC2 en subred privada (2 AZ) tras un ALB interno
- │ como servicio       │
- └─────────┬───────────┘
-           │  SQL (puerto 5432)
-           ▼
- ┌─────────────────────┐   CAPA DE DATOS (BD)
- │ RDS PostgreSQL      │   Multi-AZ, en subredes privadas de BD
- │ (Multi-AZ)          │
- └─────────────────────┘
+backend/      API FastAPI (app/main.py, app/db.py) + requirements.txt
+frontend/     Interfaz React (src/) + configuración de Nginx
+database/     schema.sql (tabla productos), seed.sql y seed.py (datos de ejemplo)
+docs/         guías de despliegue en AWS (infraestructura, aparte de la app)
 ```
 
-## Contenido del proyecto
+## Configuración
 
+Ambas capas se configuran por variables de entorno (ver los `.env.example`):
+
+**Backend** (`backend/.env`):
 ```
-Proyecto-AWS/
-  backend/      FastAPI (capa de aplicación) para EC2
-  frontend/     React + Nginx (capa de presentación) para EC2
-  database/     schema.sql, seed.sql y seed.py (capa de datos, RDS)
-  docs/         guías de despliegue por consola, en orden
+DB_HOST=...        # host de PostgreSQL
+DB_PORT=5432
+DB_NAME=...        # nombre de la base de datos
+DB_USER=...
+DB_PASSWORD=...
+CORS_ORIGINS=*     # orígenes permitidos para el navegador
 ```
 
-## Orden de despliegue (ya tienes la VPC y subredes creadas)
+**Frontend** (`frontend/.env`): `VITE_API_URL` con la URL base de la API. Si se
+deja vacío, el frontend llama con ruta relativa (`/api/...`), pensado para que un
+proxy inverso (Nginx) reenvíe las llamadas al backend.
 
-Sigue las guías de `docs/` en este orden:
+## Ejecutar en local
 
-1. `docs/01-arquitectura.md` — qué es cada capa y cómo encaja en tu VPC.
-2. `docs/02-security-groups.md` — los 4 grupos de seguridad y sus reglas.
-3. `docs/03-rds.md` — crear la BD PostgreSQL Multi-AZ y poblarla.
-4. `docs/04-backend-ec2.md` — lanzar EC2, instalar FastAPI, correr como servicio.
-5. `docs/05-frontend-ec2.md` — lanzar EC2, Nginx, servir el React build.
-6. `docs/06-load-balancers.md` — ALB para alta disponibilidad (front y back).
-7. `docs/07-verificacion.md` — comprobar que las 3 capas se comunican.
+**Base de datos** (PostgreSQL local, p. ej. con Docker):
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=artmonia -p 5432:5432 postgres:16
+```
 
-> Todo el despliegue es MANUAL por la consola web de AWS + SSH a las instancias.
-> No hay IaC (Terraform/CloudFormation) a propósito: el objetivo es entender
-> cada pieza montándola a mano.
+**Backend:**
+```bash
+cd backend
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+# define DB_HOST, DB_NAME, DB_USER, DB_PASSWORD en el entorno o en backend/.env
+python ../database/seed.py        # crea la tabla y la puebla con datos de ejemplo
+uvicorn app.main:app --reload --port 8000
+```
+API disponible en `http://localhost:8000` (docs interactivas en `/docs`).
 
-## Mapa de red (lo que ya configuraste)
+**Frontend:**
+```bash
+cd frontend
+npm install
+echo "VITE_API_URL=http://localhost:8000" > .env
+npm run dev
+```
+Interfaz en `http://localhost:5173`.
 
-- **VPC** con **2 zonas de disponibilidad (AZ)**.
-- **2 subredes públicas** (una por AZ) → para el FRONT y los ALB públicos.
-- **4 subredes privadas** (dos por AZ) → BACK y BD, con salida por **NAT**.
-- Este proyecto encaja ahí; las guías indican en qué subred va cada recurso.
+## Despliegue
+
+Las guías para desplegar la aplicación en AWS (infraestructura, balanceadores,
+base de datos gestionada, etc.) están en la carpeta `docs/`.
