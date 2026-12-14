@@ -33,7 +33,7 @@ independientes: una interfaz web, una API REST y una base de datos relacional.
 ## Estructura del repositorio
 
 ```
-backend/      API FastAPI (app/main.py, app/db.py) + requirements.txt
+backend/      API FastAPI + requirements.txt, requirements-test.txt y tests/
 frontend/     Interfaz React (src/) + configuración de Nginx
 database/     schema.sql (tabla productos), seed.sql y seed.py (datos de ejemplo)
 docs/         guías de despliegue en AWS (infraestructura, aparte de la app)
@@ -83,6 +83,44 @@ echo "VITE_API_URL=http://localhost:8000" > .env
 npm run dev
 ```
 Interfaz en `http://localhost:5173`.
+
+## Pruebas automatizadas del backend
+
+Desde PowerShell, en la raíz del repositorio:
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt -r requirements-test.txt
+python -m pytest
+```
+
+Las pruebas usan `pytest` y `FastAPI TestClient`. Sustituyen `db.query()` y
+`db.ping()` por una base de datos simulada en memoria, por lo que no requieren
+PostgreSQL ni credenciales reales. Cubren los endpoints de salud y el CRUD de
+productos, validaciones de entrada (incluidos límites de longitud), catálogo
+vacío y respuestas para productos inexistentes. También prueban el modelo de
+entrada de productos de forma unitaria.
+Esta suite verifica el comportamiento de la API, pero no valida consultas SQL
+contra PostgreSQL ni los flujos de la interfaz web.
+
+## Pruebas automatizadas del frontend
+
+Se requiere Node.js 18 o posterior. Desde PowerShell, en la raíz del repositorio:
+
+```powershell
+cd frontend
+npm install
+npm run test
+```
+
+`npm run test:watch` inicia Vitest en modo interactivo. Las pruebas usan Vitest,
+React Testing Library y jsdom; simulan `fetch`, por lo que no requieren el
+backend ni la base de datos. Cubren la carga y estado vacío del catálogo, alta,
+edición, cancelación de edición, eliminación, errores al guardar o eliminar y
+reintento tras un error de carga.
+Para verificar la compilación por separado, ejecutar `npm run build`.
 
 ## Despliegue
 
